@@ -1,0 +1,6 @@
+# Home Assistant and the test and check tools
+homeassistant
+pylint
+pytest
+pytest-asyncio
+pytest-cov

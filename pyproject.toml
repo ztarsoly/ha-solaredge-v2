@@ -1,0 +1,43 @@
+# Settings of the test and check tools; the packages are in requirements_test.txt
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+addopts = "--strict-markers --cov --cov-report=term-missing"
+filterwarnings = [
+    "ignore:Inheritance class HomeAssistantApplication from web.Application is discouraged:DeprecationWarning",
+]
+
+[tool.coverage.run]
+source = ["custom_components"]
+
+[tool.coverage.report]
+# Every statement must be run by a test, so every module is at 100% too.
+fail_under = 100
+
+[tool.pylint.format]
+max-line-length = 100
+
+[tool.pylint."messages control"]
+disable = [
+  # Home Assistant entities combine several base classes and have few
+  # public methods by design.
+  "too-few-public-methods",
+  "too-many-ancestors",
+  # Entities implement the async variants (async_turn_on, ...); the sync
+  # methods pylint reports are only fallbacks in the base classes.
+  "abstract-method",
+  # Home Assistant callbacks must accept arguments they don't use, and pytest
+  # fixtures are often requested only for their side effects.
+  "unused-argument",
+  # pytest injects fixtures by parameter name, so test functions take many
+  # arguments that share names with the fixture functions.
+  "redefined-outer-name",
+  "too-many-arguments",
+  "too-many-positional-arguments",
+  # Tests and planners are long by nature.
+  "too-many-lines",
+  "too-many-locals",
+]

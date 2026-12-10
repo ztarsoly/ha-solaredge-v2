@@ -1,0 +1,69 @@
+name: Release
+
+# Publishes a GitHub release (which HACS offers as an update) when a tag is
+# pushed. The tag must equal the version in manifest.json, e.g.:
+#   git tag 1.2.3 && git push origin 1.2.3
+
+on:
+  push:
+    tags:
+      - "*"
+
+permissions: {}
+
+jobs:
+  version:
+    name: "Check the version"
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7
+
+      - name: Check the tag matches the manifest version
+        run: |
+          VERSION=$(jq -r '.version' custom_components/solaredge_v2/manifest.json)
+          if [ "$VERSION" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME doesn't match manifest.json version $VERSION"
+            exit 1
+          fi
+
+  # The same checks as on main: pylint, tests with coverage, hassfest, HACS
+  tests:
+    name: "Tests"
+    needs: version
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+
+  validate:
+    name: "Validate"
+    needs: version
+    uses: ./.github/workflows/validate.yml
+    permissions: {}
+
+  release:
+    name: "Release"
+    needs: [tests, validate]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout the repository
+        uses: actions/checkout@v7
+
+      - name: Build the zip
+        run: |
+          cd custom_components
+          zip -r "../solaredge_v2-$GITHUB_REF_NAME.zip" solaredge_v2 \
+            -x "*/__pycache__/*" "*.pyc"
+
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "solaredge_v2-$GITHUB_REF_NAME.zip" \
+            --title "SolarEdge V2 $GITHUB_REF_NAME" \
+            --generate-notes

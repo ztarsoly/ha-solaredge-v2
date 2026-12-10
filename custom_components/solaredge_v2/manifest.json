@@ -1,0 +1,14 @@
+{
+  "domain": "solaredge_v2",
+  "name": "SolarEdge V2",
+  "codeowners": [
+    "@ztarsoly"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/ztarsoly/ha-solaredge-v2",
+  "integration_type": "hub",
+  "iot_class": "cloud_polling",
+  "issue_tracker": "https://github.com/ztarsoly/ha-solaredge-v2/issues",
+  "requirements": [],
+  "version": "1.0.0"
+}

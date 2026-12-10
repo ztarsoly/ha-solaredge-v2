@@ -1,0 +1,116 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SolarEdge fejlesztői alkalmazás",
+        "description": "Hozz létre egy alkalmazást a developer.solaredge.com oldalon: szolgáltatás Monitoring API, hozzáférés Site Access, jogosultságok SITE_DATA és DEVICE_DATA.",
+        "data": {
+          "name": "Név",
+          "client_id": "Client ID",
+          "client_secret": "Client secret",
+          "redirect_uri": "Átirányítási URI"
+        },
+        "data_description": {
+          "name": "A bejegyzés és eszköze neve (pl. Otthon).",
+          "client_id": "Az alkalmazás oldaláról",
+          "client_secret": "Az alkalmazás oldaláról",
+          "redirect_uri": "Pontosan úgy, ahogy az alkalmazásban szerepel"
+        }
+      },
+      "auth": {
+        "title": "Bejelentkezés a SolarEdge-be",
+        "description": "[Nyisd meg a SolarEdge-et]({authorize_url}), és engedélyezd a hozzáférést. Ezután másold ki annak az oldalnak a teljes címét, ahová kerültél, és illeszd be ide. Az ott megjelenő hibaüzenet nem számít.",
+        "data": {
+          "response_url": "A cím, ahová kerültél",
+          "site_id": "Telephely-azonosító"
+        },
+        "data_description": {
+          "response_url": "Az átirányítási URI-val kezdődik, és code= szerepel benne",
+          "site_id": "Csak akkor kell, ha a címben nincs site_id"
+        }
+      }
+    },
+    "error": {
+      "no_code": "A címben nincs kód",
+      "no_site_id": "Add meg a numerikus telephely-azonosítót",
+      "invalid_auth": "A SolarEdge elutasította a bejelentkezést. Nyisd meg újra a hivatkozást új kódért",
+      "cannot_connect": "Nem sikerült csatlakozni",
+      "name_required": "Adj meg egy nevet."
+    },
+    "abort": {
+      "already_configured": "Ez a telephely már be van állítva",
+      "reauth_successful": "Sikeres újbóli bejelentkezés",
+      "unique_id_mismatch": "Ez egy másik telephely"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "lifetime_energy": {
+        "name": "Teljes energia"
+      },
+      "alerts": {
+        "name": "Nyitott riasztások"
+      },
+      "today_energy": {
+        "name": "Mai energia"
+      },
+      "current_power": {
+        "name": "Pillanatnyi teljesítmény"
+      },
+      "to_self_consumption": {
+        "name": "Helyben felhasznált energia"
+      },
+      "to_grid": {
+        "name": "Exportált energia"
+      },
+      "to_storage": {
+        "name": "Tárolt energia"
+      },
+      "consumption": {
+        "name": "Fogyasztás"
+      },
+      "consumption_from_pv": {
+        "name": "Fogyasztás napelemből"
+      },
+      "consumption_from_storage": {
+        "name": "Fogyasztás akkumulátorból"
+      },
+      "consumption_from_grid": {
+        "name": "Fogyasztás hálózatból"
+      },
+      "specific_yield": {
+        "name": "Specifikus hozam"
+      },
+      "energy_month": {
+        "name": "Havi energia"
+      },
+      "energy_year": {
+        "name": "Éves energia"
+      },
+      "co2_saved": {
+        "name": "Megtakarított CO2"
+      },
+      "ev_distance": {
+        "name": "Elektromos autó távolság"
+      },
+      "peak_power": {
+        "name": "Csúcsteljesítmény"
+      },
+      "site_status": {
+        "name": "Telephely állapota"
+      },
+      "trees_planted": {
+        "name": "Elültetett fák egyenértéke"
+      },
+      "inverters": {
+        "name": "Inverterek"
+      },
+      "batteries": {
+        "name": "Akkumulátorok"
+      },
+      "meters": {
+        "name": "Mérők"
+      }
+    }
+  }
+}

@@ -1,0 +1,116 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "SolarEdge developer app",
+        "description": "Create an app at developer.solaredge.com: service Monitoring API, access type Site Access, scopes SITE_DATA and DEVICE_DATA.",
+        "data": {
+          "name": "Name",
+          "client_id": "Client ID",
+          "client_secret": "Client secret",
+          "redirect_uri": "Redirect URI"
+        },
+        "data_description": {
+          "name": "The name of this entry and its device (e.g. Home).",
+          "client_id": "From your app's page",
+          "client_secret": "From your app's page",
+          "redirect_uri": "Exactly as registered in the app"
+        }
+      },
+      "auth": {
+        "title": "Sign in to SolarEdge",
+        "description": "[Open SolarEdge]({authorize_url}) and allow access. Then copy the whole address of the page you land on and paste it below. An error shown on that page does not matter.",
+        "data": {
+          "response_url": "Address you were sent to",
+          "site_id": "Site ID"
+        },
+        "data_description": {
+          "response_url": "It starts with the redirect URI and contains code=",
+          "site_id": "Only needed if the address has no site_id"
+        }
+      }
+    },
+    "error": {
+      "no_code": "The address has no code",
+      "no_site_id": "Enter the numeric site ID",
+      "invalid_auth": "SolarEdge refused the sign-in. Open the link again for a new code",
+      "cannot_connect": "Failed to connect",
+      "name_required": "Enter a name."
+    },
+    "abort": {
+      "already_configured": "This site is already configured",
+      "reauth_successful": "Signed in again",
+      "unique_id_mismatch": "This is a different site"
+    }
+  },
+  "entity": {
+    "sensor": {
+      "lifetime_energy": {
+        "name": "Lifetime energy"
+      },
+      "alerts": {
+        "name": "Open alerts"
+      },
+      "today_energy": {
+        "name": "Energy today"
+      },
+      "current_power": {
+        "name": "Current power"
+      },
+      "to_self_consumption": {
+        "name": "Self-consumed energy"
+      },
+      "to_grid": {
+        "name": "Exported energy"
+      },
+      "to_storage": {
+        "name": "Stored energy"
+      },
+      "consumption": {
+        "name": "Consumption"
+      },
+      "consumption_from_pv": {
+        "name": "Consumption from solar"
+      },
+      "consumption_from_storage": {
+        "name": "Consumption from battery"
+      },
+      "consumption_from_grid": {
+        "name": "Consumption from grid"
+      },
+      "specific_yield": {
+        "name": "Specific yield"
+      },
+      "energy_month": {
+        "name": "Energy this month"
+      },
+      "energy_year": {
+        "name": "Energy this year"
+      },
+      "co2_saved": {
+        "name": "CO2 saved"
+      },
+      "ev_distance": {
+        "name": "Electric car distance"
+      },
+      "peak_power": {
+        "name": "Peak power"
+      },
+      "site_status": {
+        "name": "Site status"
+      },
+      "trees_planted": {
+        "name": "Equivalent trees planted"
+      },
+      "inverters": {
+        "name": "Inverters"
+      },
+      "batteries": {
+        "name": "Batteries"
+      },
+      "meters": {
+        "name": "Meters"
+      }
+    }
+  }
+}
