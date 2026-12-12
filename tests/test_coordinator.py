@@ -41,7 +41,6 @@ def env() -> Generator[MagicMock]:
     """Fix the time and the sun, and record the planned polls."""
     mocks = MagicMock()
     mocks.store.async_load = AsyncMock(return_value=None)
-    mocks.store.async_save = AsyncMock()
     default_tz = dt_util.DEFAULT_TIME_ZONE
     dt_util.set_default_time_zone(TZ)
     with (
@@ -84,7 +83,8 @@ async def test_first_start_polls_and_saves(hass, entry, env, client) -> None:
     await poller.async_start()
     assert poller.data["lifetime_wh"] == 5000 and poller.data["alerts"] == 1
     assert planned(env) == NOW.replace(minute=55)
-    env.store.async_save.assert_awaited_once()
+    env.store.async_delay_save.assert_called_once()
+    assert env.store.async_delay_save.call_args.args[0]() is poller.data
     listener.assert_called_once()
     remove()
     env.midnight.call_args.args[1](NOW)
@@ -203,7 +203,7 @@ async def test_refused_sign_in_stops_and_asks_again(hass, entry, env, client) ->
 async def test_stop_during_a_poll(hass, entry, env, client) -> None:
     """A poll that ends after unloading plans nothing."""
     poller = SolarEdgePoller(hass, entry, client)
-    env.store.async_save.side_effect = lambda data: poller.async_stop()
+    env.store.async_delay_save.side_effect = lambda data: poller.async_stop()
     await poller.async_poll()
     env.track.assert_not_called()
 

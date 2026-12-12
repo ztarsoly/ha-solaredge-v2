@@ -225,7 +225,7 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         if signed_in:
             self.data["complete"] = True
             signed_in = await self._run(self._daily(now), now)
-        await self._finish(signed_in)
+        self._finish(signed_in)
         if signed_in and not self._stopped:
             self._schedule()
             self._schedule_retry()
@@ -236,7 +236,7 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         self._attempt += 1
         names, self._pending = self._pending, []
         signed_in = await self._run(names, dt_util.now())
-        await self._finish(signed_in)
+        self._finish(signed_in)
         if signed_in and not self._stopped:
             self._schedule_retry()
 
@@ -315,8 +315,9 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         self.raw[name] = await self.client.get(site_id, path, params)
         return self.raw[name]
 
-    async def _finish(self, signed_in: bool) -> None:
-        """Save and show what the requests brought."""
+    @callback
+    def _finish(self, signed_in: bool) -> None:
+        """Show and save what the requests brought."""
         if not signed_in:
             self._cancel_poll()
             self._pending = []
@@ -331,8 +332,9 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
                 )
             self.data["stale"] = bool(failed)
         self._fill_specific_yield()
-        await self._store.async_save(self.data)
         self._notify()
+        # Written in the background: a slow disk must not hold up the next poll.
+        self._store.async_delay_save(lambda: self.data)
 
     def _fill_specific_yield(self) -> None:
         """Without SolarEdge's figure: kWh since the installation per kWp."""
