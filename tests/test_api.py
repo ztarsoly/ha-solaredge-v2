@@ -8,6 +8,7 @@ import pytest
 from custom_components.solaredge_v2.api import (
     ApiError,
     AuthError,
+    CreditLimitError,
     RefusedError,
     SolarEdgeClient,
     request_token,
@@ -91,6 +92,25 @@ async def test_request_errors(answer, error: type[Exception]) -> None:
     """Bad statuses, no connection and unknown bodies are errors."""
     with pytest.raises(error):
         await client(FakeSession(answer)).overview(SITE, "s", "e")
+
+
+@pytest.mark.parametrize(
+    ("headers", "credits_gone"),
+    [({"x-ratelimit-remaining-minute": "7"}, True), ({"x-ratelimit-remaining-minute": "0"}, False)],
+)
+async def test_the_two_limits(headers: dict, credits_gone: bool) -> None:
+    """Used-up credits are a refusal; too many calls a minute are not."""
+    with pytest.raises(ApiError) as caught:
+        await client(FakeSession(FakeResponse(status=429, headers=headers))).alerts(SITE)
+    assert isinstance(caught.value, CreditLimitError) is credits_gone
+    assert isinstance(caught.value, RefusedError) is credits_gone
+
+
+async def test_credit_balance() -> None:
+    """The balance belongs to the account, not to a site."""
+    session = FakeSession(FakeResponse({"consumed": 1}))
+    assert await client(session).credits() == {"consumed": 1}
+    assert session.calls[0][1].endswith("/v2/accounts/credits")
 
 
 async def test_other_requests() -> None:

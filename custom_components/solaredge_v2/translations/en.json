@@ -99,6 +99,9 @@
       "site_status": {
         "name": "Site status"
       },
+      "credits_left": {
+        "name": "Credits left"
+      },
       "trees_planted": {
         "name": "Equivalent trees planted"
       },

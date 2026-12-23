@@ -31,10 +31,18 @@ class AuthError(RefusedError):
     """SolarEdge rejected the credentials."""
 
 
+class CreditLimitError(RefusedError):
+    """The billing cycle's credits are used up."""
+
+
 async def _read(response: Any) -> Any:
     """Return the JSON body of a successful response, else raise."""
     if response.status in (401, 403):
         raise AuthError(f"HTTP {response.status}")
+    # Both limits answer 429. With calls left in this minute it is the credits,
+    # which only come back with the next billing cycle.
+    if response.status == 429 and response.headers.get("x-ratelimit-remaining-minute", "0") != "0":
+        raise CreditLimitError("monthly credit limit reached")
     # A timeout and a rate limit pass by themselves; other 4xx answers don't.
     if 400 <= response.status < 500 and response.status not in (408, 429):
         raise RefusedError(f"HTTP {response.status}")
@@ -141,6 +149,10 @@ class SolarEdgeClient:
     async def overview(self, site_id: str, start: str, end: str) -> Any:
         """Production and consumption between `start` and `end`."""
         return await self._get(f"/sites/{site_id}/overview", {"from": start, "to": end})
+
+    async def credits(self) -> Any:
+        """The account's credit balance; the request costs no credit."""
+        return await self._get("/accounts/credits")
 
     async def get(self, site_id: str, path: str, params: dict[str, str] | None = None) -> Any:
         """Any other request of the site; `path` is "" for the site itself."""

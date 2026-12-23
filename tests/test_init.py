@@ -82,7 +82,7 @@ async def test_every_sensor_exists_after_setup(hass, entry) -> None:
     await async_setup_sensors(hass, entry, add)
     add.assert_called_once()
     sensors = values_added(add)
-    assert len(sensors) == 22
+    assert len(sensors) == 23
     equipment = [sensors[key] for key in ("inverters", "batteries", "meters")]
     assert not any(s.available for s in sensors.values() if s not in equipment)
     assert [s.native_value for s in equipment] == [1, 0, 0]

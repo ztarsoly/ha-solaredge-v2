@@ -38,6 +38,7 @@ VALUES: dict[str, tuple] = {
     "trees_planted": (None, TOTAL, None),
     "peak_power": (None, None, "kWp"),
     "site_status": (None, None, None),
+    "credits_left": (None, SensorStateClass.MEASUREMENT, None),
 }
 
 
@@ -174,7 +175,7 @@ class ValueSensor(SolarEdgeSensor):  # pylint: disable=too-many-instance-attribu
             self._attr_suggested_display_precision = 2 if key == "peak_power" else DISPLAY_PRECISION
         if unit == UnitOfEnergy.WATT_HOUR:
             self._attr_suggested_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
-        if key in ("peak_power", "site_status"):
+        if key in ("peak_power", "site_status", "credits_left"):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
 
     @property

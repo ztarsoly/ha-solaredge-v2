@@ -79,3 +79,11 @@ def test_telemetry() -> None:
         {"voltage_v": 1, "serialNumber": "a"},
         {"voltage_v": 2, "serialNumber": "b"},
     ]
+
+
+def test_credit_values() -> None:
+    """Up to the hard cap, else the remaining allocation; nothing per device."""
+    assert parse.credit_values({"hardCap": 3000, "consumed": 100}) == {"credits_left": 2900}
+    assert parse.credit_values({"hardCap": None, "remaining": 5}) == {"credits_left": 5}
+    assert not parse.credit_values({"hardCap": None, "remaining": None, "consumed": 1})
+    assert not parse.credit_values([])

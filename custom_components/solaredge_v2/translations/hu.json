@@ -99,6 +99,9 @@
       "site_status": {
         "name": "Telephely állapota"
       },
+      "credits_left": {
+        "name": "Fennmaradó kreditek"
+      },
       "trees_planted": {
         "name": "Elültetett fák egyenértéke"
       },

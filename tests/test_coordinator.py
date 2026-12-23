@@ -9,7 +9,12 @@ import pytest
 
 from homeassistant.util import dt as dt_util
 
-from custom_components.solaredge_v2.api import ApiError, AuthError, RefusedError
+from custom_components.solaredge_v2.api import (
+    ApiError,
+    AuthError,
+    CreditLimitError,
+    RefusedError,
+)
 from custom_components.solaredge_v2.coordinator import REQUEST_SENSORS, SolarEdgePoller
 
 from .conftest import INTEGRATION
@@ -67,6 +72,7 @@ def client() -> MagicMock:
     mock.overview = AsyncMock(return_value=total_of(5000))
     mock.get = AsyncMock(return_value={})
     mock.alerts = AsyncMock(return_value=1)
+    mock.credits = AsyncMock(return_value={"hardCap": 2000, "consumed": 500})
     return mock
 
 
@@ -94,14 +100,81 @@ async def test_first_start_polls_and_saves(hass, entry, env, client) -> None:
     poller.async_stop()
 
 
+def answered(**data) -> dict:
+    """Saved data of a version in which every request was answered."""
+    keys = sorted({key for keys in REQUEST_SENSORS.values() for key in keys})
+    return {"complete": True, "asked": keys, **data}
+
+
 async def test_restart_costs_no_request(hass, entry, env, client) -> None:
-    """Saved values are used until the next slot."""
-    env.store.async_load.return_value = {"lifetime_wh": 1, "complete": True}
+    """Saved values are used until the next slot, and missing ones not asked again."""
+    env.store.async_load.return_value = answered(lifetime_wh=1)
     poller = SolarEdgePoller(hass, entry, client)
     await poller.async_load()
     await poller.async_start()
     client.overview.assert_not_called()
+    client.credits.assert_not_called()
+    assert not paths(client)
     assert planned(env) == NOW.replace(minute=55)
+
+
+async def test_a_start_reads_what_has_no_value(hass, entry, env, client) -> None:
+    """Such as a new sensor: only its request, and only once."""
+    saved = answered(lifetime_wh=1)
+    saved["asked"].remove("credits_left")
+    env.store.async_load.return_value = saved
+    poller = SolarEdgePoller(hass, entry, client)
+    await poller.async_load()
+    await poller.async_start()
+    assert poller.value("credits_left") == 1500
+    client.overview.assert_not_called()
+    assert not paths(client)
+    assert planned(env) == NOW.replace(minute=55)
+    await poller.async_start()
+    client.credits.assert_awaited_once()
+
+
+async def test_a_start_reads_the_power_of_a_new_day(hass, entry, env, client) -> None:
+    """An earlier day's power is no value once the sun is up."""
+    env.store.async_load.return_value = answered(
+        power_w=5, power_updated="2026-12-08T15:55:00+01:00"
+    )
+    poller = SolarEdgePoller(hass, entry, client)
+    await poller.async_load()
+    await poller.async_start()
+    assert paths(client) == ["/inverters/telemetry"]
+
+
+async def test_a_failed_first_read_is_retried(hass, entry, env, client) -> None:
+    """It stays unanswered, so a later start asks again."""
+    env.store.async_load.return_value = {"complete": True}
+    client.alerts.side_effect = ApiError("down")
+    poller = SolarEdgePoller(hass, entry, client)
+    await poller.async_load()
+    await poller.async_start()
+    assert env.track.call_args.args[1].__name__ == "async_retry"
+    assert "alerts" not in poller.data["asked"]
+    assert "lifetime_energy" in poller.data["asked"]
+
+
+async def test_a_start_respects_disabled_polling(hass, entry, env, client) -> None:
+    """No request with the system option off."""
+    entry.pref_disable_polling = True
+    env.store.async_load.return_value = {"complete": True}
+    poller = SolarEdgePoller(hass, entry, client)
+    await poller.async_load()
+    await poller.async_start()
+    client.overview.assert_not_called()
+
+
+async def test_a_start_with_a_refused_sign_in(hass, entry, env, client) -> None:
+    """The user is asked to sign in, and nothing more is planned."""
+    env.store.async_load.return_value = {"complete": True}
+    client.overview.side_effect = AuthError()
+    poller = SolarEdgePoller(hass, entry, client)
+    await poller.async_load()
+    await poller.async_start()
+    entry.async_start_reauth.assert_called_once_with(hass)
 
 
 async def test_lifetime_never_decreases_and_alerts_once_a_day(hass, entry, env, client) -> None:
@@ -385,6 +458,25 @@ async def test_a_refused_request_waits_for_its_next_turn(hass, entry, env, clien
     await poller.async_poll()
     assert {"/energy", "/environmental-benefits", ""} <= set(paths(client))
     assert client.alerts.await_count == 2
+
+
+async def test_credits_left(hass, entry, env, client) -> None:
+    """Read with each poll; a failure is retried and does not mark the values old."""
+    poller = SolarEdgePoller(hass, entry, client)
+    await poller.async_poll()
+    assert poller.value("credits_left") == 1500
+    client.credits.side_effect = ApiError("down")
+    await poller.async_poll()
+    assert poller.value("credits_left") == 1500 and poller.data["stale"] is False
+    assert env.track.call_args.args[1].__name__ == "async_retry"
+
+
+async def test_used_up_credits_are_not_retried(hass, entry, env, client) -> None:
+    """Only the next poll asks again."""
+    client.overview.side_effect = CreditLimitError()
+    poller = SolarEdgePoller(hass, entry, client)
+    await poller.async_poll()
+    assert env.track.call_args.args[1].__name__ == "async_poll"
 
 
 async def test_a_refused_overview_is_stale_but_not_retried(hass, entry, env, client) -> None:

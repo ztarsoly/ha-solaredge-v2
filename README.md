@@ -26,6 +26,8 @@ formats.
   meters enabled it is renewed every second or third hour; each day starts with
   the inverters. It is 0 from midnight to the day's first poll.
 - **Open alerts**: read once a day.
+- **Credits left**: how many API credits your SolarEdge account can still use in
+  this billing cycle. Read with every poll; reading it costs no credit.
 - **Daily values** (alerts and those marked daily below) are read with the day's
   last poll, so they include that day. If it is missed, the next poll reads them.
   Month and year energy show 0 from the start of a new month or year until then.
@@ -41,13 +43,15 @@ formats.
   specific yield, it is the lifetime energy divided by the peak power SolarEdge lists.
 
 Everything is read once at setup; after that, requests are made at :55 while the sun
-is up. A request is left out while all the sensors it feeds are disabled. With the
+is up. A restart shows the saved values, and reads at once only what has none yet,
+such as a sensor you have just enabled. A request is left out while all the sensors it feeds are disabled. With the
 integration's "enable polling for changes" system option off, no further polls are
 made.
 
 A failed request is tried again after 1, 2, 4, 8... minutes, until the next poll
 would come first. A request SolarEdge refuses is not retried: it is asked again
-when it is next due.
+when it is next due. The same goes for requests refused because the month's
+credits are used up.
 
 ## Credits
 With thanks to these projects, whose code showed how SolarEdge's API works:

@@ -115,6 +115,17 @@ def energy_values(body: Any) -> dict[str, Any]:
     }
 
 
+def credit_values(body: Any) -> dict[str, Any]:
+    """The credits left before SolarEdge refuses the requests."""
+    if not isinstance(body, dict):
+        return {}
+    cap, used = number(body.get("hardCap")), number(body.get("consumed"))
+    if cap is not None and used is not None:
+        return {"credits_left": int(max(cap - used, 0))}
+    left = number(body.get("remaining"))
+    return {} if left is None else {"credits_left": int(left)}
+
+
 def environmental_values(body: Any) -> dict[str, Any]:
     """Saved emissions and the electric car distance."""
     if not isinstance(body, dict):

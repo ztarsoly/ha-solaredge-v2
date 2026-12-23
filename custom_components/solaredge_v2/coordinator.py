@@ -56,6 +56,7 @@ REQUEST_SENSORS = {
         "specific_yield",
     ),
     "today": ("today_energy",),
+    "credits": ("credits_left",),
     "alerts": ("alerts",),
     "inverters": ("inverters", "current_power"),
     "batteries": ("batteries",),
@@ -83,7 +84,9 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
     `units` (the equipment readings) and the last request's `stale` flag. It is
     saved, so a restart costs no request.
 
-    The first poll after setup asks for everything, once (`complete`).
+    The first poll after setup asks for everything, once (`complete`). A start
+    later asks only for what has no saved value and was never answered (`asked`
+    lists the sensors whose request was).
     """
 
     def __init__(self, hass: HomeAssistant, entry: ConfigEntry, client: SolarEdgeClient) -> None:
@@ -112,15 +115,21 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         self.data = await self._store.async_load() or {}
 
     async def async_start(self) -> None:
-        """Plan the first poll; until everything was read once, poll now."""
+        """Plan the next poll, and read now what there is no value of."""
         # Today's energy starts again at midnight, without a request.
         self._unsub_midnight = async_track_time_change(
             self.hass, self._refresh, hour=0, minute=0, second=0
         )
         if not self.data.get("complete"):
             await self.async_poll()
-        else:
-            self._schedule()
+            return
+        self._schedule()
+        if self.entry.pref_disable_polling or not (names := self._missing()):
+            return
+        signed_in = await self._run(names, dt_util.now())
+        self._finish(signed_in)
+        if signed_in and not self._stopped:
+            self._schedule_retry()
 
     @callback
     def async_stop(self) -> None:
@@ -187,15 +196,43 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         if when < self.next_slot(now):
             self._unsub_retry = async_track_point_in_time(self.hass, self.async_retry, when)
 
-    def _wanted(self, request: str) -> bool:
-        """Whether any sensor fed by the request is enabled."""
+    def _enabled(self, key: str) -> bool:
+        """Whether the sensor is enabled, or not registered yet."""
         registry = er.async_get(self.hass)
         site_id = self.entry.data[CONF_SITE_ID]
-        for key in REQUEST_SENSORS[request]:
-            entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{site_id}_{key}")
-            if entity_id is None or not registry.async_get(entity_id).disabled:
-                return True
-        return False
+        entity_id = registry.async_get_entity_id("sensor", DOMAIN, f"{site_id}_{key}")
+        return entity_id is None or not registry.async_get(entity_id).disabled
+
+    def _wanted(self, request: str) -> bool:
+        """Whether any sensor fed by the request is enabled."""
+        return any(self._enabled(key) for key in REQUEST_SENSORS[request])
+
+    def _has_value(self, key: str) -> bool:
+        """Whether the sensor has something saved to show."""
+        if key == "current_power":
+            return self.power_w is not None
+        if key in REQUEST_PATHS:
+            return key in self.data.get("units", {})
+        saved = {"lifetime_energy": "lifetime_wh", "today_energy": "today_wh", "alerts": "alerts"}
+        if key in saved:
+            return saved[key] in self.data
+        return self.value(key) is not None
+
+    def _missing(self) -> list[str]:
+        """The requests that would give an enabled sensor its first value."""
+        asked = set(self.data.get("asked", ()))
+        # A power from an earlier day is no value either.
+        if "power_updated" in self.data:
+            asked.discard("current_power")
+        names = [
+            name
+            for name, keys in REQUEST_SENSORS.items()
+            if any(
+                key not in asked and self._enabled(key) and not self._has_value(key)
+                for key in keys
+            )
+        ]
+        return sorted(names, key=lambda name: name == "credits")  # credits last
 
     async def _poll_overview(self, site_id: str, now: datetime) -> None:
         """The production total and what comes with it."""
@@ -225,6 +262,8 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         if signed_in:
             self.data["complete"] = True
             signed_in = await self._run(self._daily(now), now)
+        if signed_in and self._wanted("credits"):  # last, to count this poll too
+            signed_in = await self._run(["credits"], now)
         self._finish(signed_in)
         if signed_in and not self._stopped:
             self._schedule()
@@ -277,6 +316,7 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         for name in names:
             try:
                 await self._request(name, now)
+                self.data["asked"] = sorted({*self.data.get("asked", ()), *REQUEST_SENSORS[name]})
             except ApiError as err:
                 # A refused extra request may only be a missing scope.
                 if isinstance(err, AuthError) and name in ("overview", "alerts"):
@@ -290,7 +330,7 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
                 self._refused.add(name)
                 if name == "alerts" or any(name == item for item, _, _ in DAILY):
                     # Not before the next day's last poll.
-                    self.data["daily"][name] = self._due_day(now)
+                    self.data.setdefault("daily", {})[name] = self._due_day(now)
         return True
 
     async def _request(self, name: str, now: datetime) -> None:
@@ -300,9 +340,12 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
             await self._poll_overview(site_id, now)
         elif name == "today":
             await self._poll_today(site_id, now)
+        elif name == "credits":
+            self.raw[name] = await self.client.credits()
+            self._merge(parse.credit_values(self.raw[name]))
         elif name == "alerts":
             self.data["alerts"] = await self.client.alerts(site_id)
-            self.data["daily"]["alerts"] = self._due_day(now)
+            self.data.setdefault("daily", {})["alerts"] = self._due_day(now)
         elif name in REQUEST_PATHS:
             await self._poll_telemetry(site_id, name, now)
         else:
@@ -325,7 +368,8 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         else:
             # Keep the last values, and say once that they are old. A refused
             # extra request, such as a missing scope, is no reason for that.
-            failed = self._pending + sorted(self._refused & {"overview"})
+            failed = [name for name in self._pending if name != "credits"]
+            failed += sorted(self._refused & {"overview"})
             if failed and not self.data.get("stale"):
                 _LOGGER.warning(
                     "SolarEdge update failed, keeping the last values: %s", ", ".join(failed)
@@ -399,7 +443,7 @@ class SolarEdgePoller:  # pylint: disable=too-many-instance-attributes
         path, read = next((path, read) for item, path, read in DAILY if item == name)
         params = {"energy": year, "environment": {"unit": "METRIC"}}.get(name)
         self._merge(read(await self._get(name, site_id, path, params)))
-        self.data["daily"][name] = self._due_day(now)
+        self.data.setdefault("daily", {})[name] = self._due_day(now)
 
     def _record(self, value: float, now: datetime) -> None:
         """Store a reading of the production total."""
